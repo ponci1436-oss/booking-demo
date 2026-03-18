@@ -1,31 +1,76 @@
+// App.jsx
 import { useState } from "react";
 import { db } from "./firebase";
-import { collection, addDoc } from "firebase/firestore";
+import {
+  collection,
+  addDoc,
+  Timestamp,
+  query,
+  where,
+  getDocs
+} from "firebase/firestore";
 
 function App() {
   const [form, setForm] = useState({
     name: "",
     contact: "",
     address: "",
-    date: ""
+    date: "",
+    time: ""
   });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    try {
-      await addDoc(collection(db, "bookings"), form);
-      alert("Booking submitted!");
+    console.log("Submit clicked!", form); // ✅ Debug: check if function fires
 
+    // Basic validation
+    if (!form.name || !form.contact || !form.address || !form.date || !form.time) {
+      alert("Please fill in all fields");
+      return;
+    }
+
+    try {
+      // Check if schedule already exists
+      const q = query(
+        collection(db, "bookings"),
+        where("date", "==", form.date),
+        where("time", "==", form.time)
+      );
+
+      const existing = await getDocs(q);
+
+      if (!existing.empty) {
+        console.log("Duplicate booking detected"); // ✅ Debug
+        alert("This schedule is already booked!");
+        return;
+      }
+
+      // Save to Firebase
+      const docRef = await addDoc(collection(db, "bookings"), {
+        name: form.name,
+        contact: form.contact,
+        address: form.address,
+        date: form.date,
+        time: form.time,
+        createdAt: Timestamp.now()
+      });
+
+      console.log("Booking saved with ID:", docRef.id); // ✅ Debug
+      alert("Booking submitted successfully!");
+
+      // Reset form
       setForm({
         name: "",
         contact: "",
         address: "",
-        date: ""
+        date: "",
+        time: ""
       });
+
     } catch (error) {
-      console.error(error);
-      alert("Error submitting booking");
+      console.error("Error adding booking:", error);
+      alert("Error submitting booking — check console for details");
     }
   };
 
@@ -56,6 +101,12 @@ function App() {
           type="date"
           value={form.date}
           onChange={(e) => setForm({ ...form, date: e.target.value })}
+        /><br /><br />
+
+        <input
+          type="time"
+          value={form.time}
+          onChange={(e) => setForm({ ...form, time: e.target.value })}
         /><br /><br />
 
         <button type="submit">Book Now</button>
